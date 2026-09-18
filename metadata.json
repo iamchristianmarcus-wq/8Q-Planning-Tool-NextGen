@@ -1,5 +1,6 @@
 {
   "name": "8Q Startup Operating & Planning Tool",
   "description": "An interactive 8-quarter financial and strategic dashboard for startups with AI-powered stress tests and cloud scaling advice.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

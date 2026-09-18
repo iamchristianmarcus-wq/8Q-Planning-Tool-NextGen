@@ -55,6 +55,7 @@ const App: React.FC = () => {
   const [phases, setPhases] = useState<ProjectPhase[]>(Array(8).fill(ProjectPhase.MVP));
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchRates = async () => {
@@ -275,6 +276,7 @@ const App: React.FC = () => {
 
   const runAnalysis = async () => {
     setIsAnalyzing(true);
+    setAiError(null);
     try {
       // Helper to calculate date for a quarter index
       const getQDate = (idx: number) => {
@@ -304,6 +306,7 @@ const App: React.FC = () => {
       setAiAnalysis(result);
     } catch (err: any) {
       console.error("AI Analysis failed:", err);
+      setAiError(err.message || "Failed to generate AI insights.");
     } finally {
       setIsAnalyzing(false);
     }
@@ -554,6 +557,27 @@ const App: React.FC = () => {
             />
           </div>
         ))}
+
+        {aiError && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 flex items-start justify-between gap-3 text-sm shadow-sm animate-in fade-in duration-300">
+            <div>
+              <p className="font-bold flex items-center gap-1.5 text-amber-900">
+                <span>AI Insights Notice</span>
+              </p>
+              <p className="text-xs text-amber-800 mt-1">{aiError}</p>
+              <p className="text-[11px] text-amber-700 mt-2 leading-relaxed">
+                Tip: You can use a free-tier Gemini API key from <a href="https://aistudio.google.com" target="_blank" rel="noreferrer" className="underline font-bold">Google AI Studio</a>. Set <code className="bg-amber-100 px-1 py-0.5 rounded font-mono font-bold">GEMINI_API_KEY</code> in <strong>Settings &gt; Secrets</strong> to activate free AI analysis.
+              </p>
+            </div>
+            <button 
+              onClick={() => setAiError(null)} 
+              className="text-amber-500 hover:text-amber-700 p-1 rounded-lg transition-colors"
+              title="Dismiss"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
 
         {aiAnalysis && <AIInsights content={aiAnalysis} />}
       </main>

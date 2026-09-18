@@ -40,7 +40,7 @@ const AIInsights: React.FC<AIInsightsProps> = ({ content }) => {
         <h2 className="text-2xl font-outfit font-black text-slate-900">AI Strategic Analysis</h2>
         <div className="h-px flex-1 bg-slate-200"></div>
         <div className="px-3 py-1 bg-gradient-to-r from-blue-600 to-purple-600 text-white text-xs font-black rounded-full uppercase shadow-sm flex items-center gap-1">
-          <Sparkles size={12} /> Gemini 3 Pro
+          <Sparkles size={12} /> Gemini 3 Flash (Free Tier)
         </div>
       </div>
       
