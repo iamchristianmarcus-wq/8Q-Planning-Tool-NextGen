@@ -5,6 +5,7 @@ import { quarterLabels } from '../lib/quarters';
 import { newId } from '../lib/sample';
 import { QUARTERS, type LineKind, type Milestone, type Plan, type PlanLine } from '../lib/types';
 import { AmountInput } from './AmountInput';
+import type { Confirm } from './ConfirmDialog';
 
 type Update = (fn: (p: Plan) => Plan) => void;
 
@@ -17,7 +18,7 @@ const SECTIONS: { kind: LineKind; title: string; hint: string; newLabel: string 
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-export function PlanGrid({ plan, analysis, update }: { plan: Plan; analysis: Analysis; update: Update }) {
+export function PlanGrid({ plan, analysis, update, confirm }: { plan: Plan; analysis: Analysis; update: Update; confirm: Confirm }) {
   const labels = quarterLabels(plan.start);
   const base = analysis.base.quarters;
 
@@ -31,8 +32,8 @@ export function PlanGrid({ plan, analysis, update }: { plan: Plan; analysis: Ana
       lines: [...p.lines, { id: newId(), label, kind, values: Array(QUARTERS).fill(0), ...(kind === 'grant' || kind === 'funding' ? { secured: false } : {}) }],
     }));
 
-  const removeLine = (l: PlanLine) => {
-    if (sum(l.values.map(Math.abs)) > 0 && !window.confirm(`Delete "${l.label}"?`)) return;
+  const removeLine = async (l: PlanLine) => {
+    if (sum(l.values.map(Math.abs)) > 0 && !(await confirm(`Delete "${l.label}" and its amounts?`, { confirmLabel: 'Delete', danger: true }))) return;
     update((p) => ({ ...p, lines: p.lines.filter((x) => x.id !== l.id) }));
   };
 

@@ -7,6 +7,7 @@ import { Kpis } from './components/Kpis';
 import { PlanGrid } from './components/PlanGrid';
 import { ScenarioPanel } from './components/ScenarioPanel';
 import { AmountInput } from './components/AmountInput';
+import { useConfirm } from './components/ConfirmDialog';
 import { analyze } from './lib/engine';
 import { planToCsv } from './lib/exportCsv';
 import { buildFlags } from './lib/flags';
@@ -49,7 +50,10 @@ export default function App() {
   const [saveFailed, setSaveFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [insight, setInsight] = useState<InsightState>(loadInsight);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
   const fileInput = useRef<HTMLInputElement>(null);
+  const demo = import.meta.env.VITE_DEMO === '1';
 
   // Save on every change. A plan is a few kilobytes, so this is cheap and nothing is lost on reload.
   useEffect(() => {
@@ -62,23 +66,27 @@ export default function App() {
 
   const update = (fn: (p: Plan) => Plan) => setPlan((p) => fn(p));
 
-  const replacePlan = (next: Plan, message: string) => {
-    if (!window.confirm(message)) return;
-    setPlan(next);
+  const replacePlan = async (next: Plan, message: string) => {
     setMenuOpen(false);
+    if (!(await confirm(message, { confirmLabel: 'Replace plan', danger: true }))) return;
+    setPlan(next);
   };
 
   const importFile = async (file: File) => {
     try {
       const parsed = sanitizePlan(JSON.parse(await file.text()));
       if (!parsed) throw new Error('not a plan');
-      replacePlan(parsed, `Replace the current plan with "${parsed.company}"?`);
+      await replacePlan(parsed, `Replace the current plan with "${parsed.company}"?`);
     } catch {
-      window.alert('That file is not an 8Q plan. Use a file saved with "Save plan file".');
+      setNotice('That file is not an 8Q plan. Use a file saved with "Save plan file".');
     }
   };
 
   const runInsights = async () => {
+    if (demo) {
+      setInsight({ status: 'error', error: 'This is a test version without the server, so AI Insights is switched off. Everything else works, and your plan is saved in this browser.' });
+      return;
+    }
     setInsight({ status: 'loading' });
     try {
       const res = await fetch('/api/insights', {
@@ -110,6 +118,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen pb-16">
+      {confirmDialog}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-3 px-4 py-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand to-brand-dark text-sm font-black text-white">8Q</div>
@@ -202,6 +211,17 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-[1400px] space-y-4 px-4 pt-4">
+        {demo && (
+          <p className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
+            Test version. The example shows the original 8Q Excel sheet. AI Insights and file downloads are switched off here.
+          </p>
+        )}
+        {notice && (
+          <p role="alert" className="flex justify-between gap-2 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            {notice}
+            <button onClick={() => setNotice(null)} className="font-semibold">Dismiss</button>
+          </p>
+        )}
         <InsightsPanel
           state={insight}
           stale={insight.status === 'done' && insight.planHash !== hash}
@@ -216,7 +236,7 @@ export default function App() {
             <ScenarioPanel scenario={plan.scenario} onChange={(scenario) => update((p) => ({ ...p, scenario }))} />
           </div>
         </div>
-        <PlanGrid plan={plan} analysis={analysis} update={update} />
+        <PlanGrid plan={plan} analysis={analysis} update={update} confirm={confirm} />
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="text-sm font-bold text-slate-900">Key assumptions</h2>
           <p className="mb-2 text-xs text-slate-500">What has to be true for this plan to work? Payment terms, prices, conversion, hiring time. AI Insights reads these.</p>
