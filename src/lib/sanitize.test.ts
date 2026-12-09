@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { examplePlan } from './sample';
+import { excel2016Plan as examplePlan } from './testPlans';
 import { LIMITS, sanitizePlan } from './sanitize';
 
 describe('sanitizePlan', () => {

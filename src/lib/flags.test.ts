@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from './engine';
 import { buildFlags } from './flags';
-import { examplePlan } from './sample';
+import { excel2016Plan as examplePlan } from './testPlans';
 import type { Plan } from './types';
 
 const ids = (p: Plan) => buildFlags(p, analyze(p)).map((f) => f.id);

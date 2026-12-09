@@ -1,5 +1,5 @@
-import type { Analysis } from '../lib/engine';
-import { compact, money, months } from '../lib/format';
+import { runwayEstimate, type Analysis } from '../lib/engine';
+import { compact, money } from '../lib/format';
 import { monthLabel, quarterLabel } from '../lib/quarters';
 import type { Plan, PlanResult } from '../lib/types';
 import { InfoButton } from './Guide';
@@ -16,8 +16,23 @@ function Card({ title, topic, value, sub, tone, scenario }: { title: string; top
   );
 }
 
-const runwayText = (r: PlanResult, plan: Plan) =>
-  r.cashOutMonth === null ? `Funded through ${quarterLabel(plan.start, 7)}` : `Cash out ${monthLabel(plan.start, r.cashOutMonth)}`;
+/** Runway value and explanation. Past the 8-quarter forecast the months are an estimate at the final quarter's net burn. */
+function runway(r: PlanResult, plan: Plan): { value: string; note: string; short: string; months: number | null } {
+  const e = runwayEstimate(r);
+  if (!e.beyondHorizon) {
+    return { value: `${e.months!.toFixed(1)} mo`, note: `Cash runs out ${monthLabel(plan.start, e.months!)}.`, short: `${e.months!.toFixed(1)} mo`, months: e.months };
+  }
+  const end = quarterLabel(plan.start, 7);
+  if (e.months === null) {
+    return { value: 'Cash positive', note: `Funded through ${end}, and not burning cash at the end of the plan.`, short: 'cash positive at end', months: null };
+  }
+  return {
+    value: `≈${e.months.toFixed(0)} mo`,
+    note: `Funded through ${end} (24 months), plus about ${e.extraMonths.toFixed(0)} more at the final quarter's net burn. Months past the forecast are an estimate.`,
+    short: `≈${e.months.toFixed(0)} mo`,
+    months: e.months,
+  };
+}
 
 const runwayTone = (m: number | null) => (m === null ? 'good' : m < 6 ? 'bad' : m < 12 ? 'warn' : 'neutral');
 
@@ -25,15 +40,18 @@ export function Kpis({ plan, analysis }: { plan: Plan; analysis: Analysis }) {
   const { base, scenario, securedBase, scenarioActive, simpleRunway } = analysis;
   const c = plan.currency;
   const now = base.quarters[0];
+  const plannedRw = runway(base, plan);
+  const securedRw = runway(securedBase, plan);
+  const stressRw = runway(scenario, plan);
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Card
         title="Plan runway"
         topic="runway"
-        value={`${months(base.cashOutMonth)} mo`}
-        sub={`${runwayText(base, plan)}. Follows your planned hires, revenue and funding.`}
-        tone={runwayTone(base.cashOutMonth)}
-        scenario={scenarioActive ? `${months(scenario.cashOutMonth)} mo, ${runwayText(scenario, plan).toLowerCase()}` : undefined}
+        value={plannedRw.value}
+        sub={`${plannedRw.note} Follows your planned hires, revenue and funding.`}
+        tone={runwayTone(plannedRw.months)}
+        scenario={scenarioActive ? stressRw.short : undefined}
       />
       <Card
         title="Runway at today's burn"
@@ -59,9 +77,9 @@ export function Kpis({ plan, analysis }: { plan: Plan; analysis: Analysis }) {
       <Card
         title="Secured-only runway"
         topic="secured-money"
-        value={`${months(securedBase.cashOutMonth)} mo`}
-        sub={securedBase.cashOutMonth === null ? 'Secured money lasts the whole plan.' : `If unsecured grants and funding never come, cash runs out ${monthLabel(plan.start, securedBase.cashOutMonth)}.`}
-        tone={runwayTone(securedBase.cashOutMonth)}
+        value={securedRw.value}
+        sub={securedBase.cashOutMonth === null ? `Unsecured money is not needed within the plan. ${securedRw.note}` : `If unsecured grants and funding never come, cash runs out ${monthLabel(plan.start, securedBase.cashOutMonth)}.`}
+        tone={runwayTone(securedRw.months)}
       />
     </div>
   );

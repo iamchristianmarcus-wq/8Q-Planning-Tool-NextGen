@@ -180,3 +180,24 @@ export function analyze(plan: Plan): Analysis {
     fundraising: fundraisingPlan(plan, base, securedBase),
   };
 }
+
+export interface RunwayEstimate {
+  /** Months of runway; null when the plan is cash positive at the end. */
+  months: number | null;
+  /** true when cash lasts past the 8 quarters and the months are extrapolated. */
+  beyondHorizon: boolean;
+  /** Months added beyond the horizon at the last quarter's net burn. */
+  extraMonths: number;
+}
+
+/**
+ * Runway including an estimate beyond the forecast: if cash lasts the whole plan,
+ * add the months the final cash balance covers at the last quarter's net burn.
+ */
+export function runwayEstimate(r: PlanResult): RunwayEstimate {
+  if (r.cashOutMonth !== null) return { months: r.cashOutMonth, beyondHorizon: false, extraMonths: 0 };
+  const last = r.quarters[QUARTERS - 1];
+  if (last.netBurn <= 0) return { months: null, beyondHorizon: true, extraMonths: 0 };
+  const extraMonths = Math.max(0, last.endCash) / last.netBurn;
+  return { months: QUARTERS * 3 + extraMonths, beyondHorizon: true, extraMonths };
+}

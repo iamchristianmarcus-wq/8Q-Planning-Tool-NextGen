@@ -1,4 +1,4 @@
-import type { Analysis } from './engine';
+import { runwayEstimate, type Analysis } from './engine';
 import type { Flag } from './flags';
 import { money, months } from './format';
 import { monthLabel, quarterLabels } from './quarters';
@@ -82,6 +82,7 @@ ${plan.assumptions.trim() || '(none written)'}
 <results>
 Runway at today's net burn (cash in bank / first-quarter net burn): ${a.simpleRunway === null || plan.openingCash <= 0 ? 'not meaningful (no opening cash or not burning)' : `${a.simpleRunway.toFixed(1)} months`}
 Base plan: ${summary(a.base, plan)}
+Runway including estimate beyond the 8 quarters (last quarter's net burn): ${(() => { const e = runwayEstimate(a.base); return e.months === null ? 'cash positive at end of plan' : `${e.months.toFixed(1)} months${e.beyondHorizon ? ' (beyond the forecast, an estimate)' : ''}`; })()}
 Without unsecured grants and funding: ${summary(a.securedBase, plan)}
 ${scenarioText}
 Fundraising (founder settings: ${plan.fundraising.leadMonths} months lead time, ${plan.fundraising.targetRunwayMonths} months target runway, ${plan.fundraising.bufferPct}% buffer): raise target ${money(a.fundraising.raiseTarget, c)} based on net burn after the round of ${money(a.fundraising.postRaiseBurn, c)}/month (${a.fundraising.burnFromPlan ? 'average of last four quarters' : 'set by founder'}); start investor talks ${a.fundraising.startTalksMonth === null ? 'no deadline within the plan' : a.fundraising.startTalksMonth <= 0 ? 'now' : `by ${monthLabel(plan.start, a.fundraising.startTalksMonth)}`}.

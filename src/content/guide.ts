@@ -30,6 +30,7 @@ export const GUIDE: GuideTopic[] = [
       'Runway answers one question: how long until we must be profitable or have raised money?',
       'The app shows two versions. Runway at today\'s burn is the simple formula below. Plan runway follows your plan month by month, so it includes the hires, price changes and grants you have already planned.',
       'When the two differ, quote the plan runway. It is the honest number.',
+      'The plan covers eight quarters. If cash lasts beyond that, the app estimates the extra months from the last quarter\'s net burn and shows them with ≈. Treat that part as a rough guide, not a forecast.',
     ],
     formula: 'Runway (months) = Cash in bank ÷ Net monthly burn',
     example: {

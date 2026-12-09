@@ -57,7 +57,12 @@ export default function App() {
 
 function Planner() {
   const openGuide = useGuide();
-  const [plan, setPlan] = useState<Plan>(() => loadPlan() ?? examplePlan());
+  const [plan, setPlan] = useState<Plan>(() => {
+    const saved = loadPlan();
+    // Replace the retired 2016 example (saved by earlier versions) with the current one.
+    if (!saved || saved.company.startsWith('Example: hardware startup (8Q sheet')) return examplePlan();
+    return saved;
+  });
   const [saveFailed, setSaveFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [insight, setInsight] = useState<InsightState>(loadInsight);
@@ -90,6 +95,16 @@ function Planner() {
       await replacePlan(parsed, `Replace the current plan with "${parsed.company}"?`);
     } catch {
       setNotice('That file is not an 8Q plan. Use a file saved with "Save plan file".');
+    }
+  };
+
+  const copy = async (text: string, done: string) => {
+    setMenuOpen(false);
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(done);
+    } catch {
+      setNotice('Copying was blocked by the browser.');
     }
   };
 
@@ -157,12 +172,25 @@ function Planner() {
             </button>
             {menuOpen && (
               <div className="absolute right-0 z-40 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg" onMouseLeave={() => setMenuOpen(false)}>
-                <button className={menuItem} onClick={() => { download(`${slug(plan.company)}-8q.csv`, planToCsv(plan, analysis), 'text/csv'); setMenuOpen(false); }}>
-                  <FileSpreadsheet size={14} /> Export for Excel (CSV)
-                </button>
-                <button className={menuItem} onClick={() => { download(`${slug(plan.company)}-8q.json`, JSON.stringify(plan, null, 2), 'application/json'); setMenuOpen(false); }}>
-                  <Download size={14} /> Save plan file
-                </button>
+                {demo ? (
+                  <>
+                    <button className={menuItem} onClick={() => copy(planToCsv(plan, analysis).replace(/\r\n/g, '\n'), 'Copied as CSV. Paste into Excel, Numbers or Google Sheets.')}>
+                      <FileSpreadsheet size={14} /> Copy for Excel (CSV)
+                    </button>
+                    <button className={menuItem} onClick={() => copy(JSON.stringify(plan, null, 2), 'Plan copied. Paste it into a text file and save it as .json to open it later.')}>
+                      <Download size={14} /> Copy plan file
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button className={menuItem} onClick={() => { download(`${slug(plan.company)}-8q.csv`, planToCsv(plan, analysis), 'text/csv'); setMenuOpen(false); }}>
+                      <FileSpreadsheet size={14} /> Export for Excel (CSV)
+                    </button>
+                    <button className={menuItem} onClick={() => { download(`${slug(plan.company)}-8q.json`, JSON.stringify(plan, null, 2), 'application/json'); setMenuOpen(false); }}>
+                      <Download size={14} /> Save plan file
+                    </button>
+                  </>
+                )}
                 <button className={menuItem} onClick={() => fileInput.current?.click()}>
                   <Upload size={14} /> Open plan file
                 </button>
@@ -227,7 +255,7 @@ function Planner() {
       <main className="mx-auto max-w-[1400px] space-y-4 px-4 pt-4">
         {demo && (
           <p className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs text-slate-600">
-            Test version. The example shows the original 8Q Excel sheet. AI Insights and file downloads are switched off here.
+            Test version. The example is a fictional company. AI Insights needs the server and is switched off here; exports copy to the clipboard instead of downloading.
           </p>
         )}
         {notice && (

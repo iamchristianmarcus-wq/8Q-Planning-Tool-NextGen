@@ -13,8 +13,8 @@ export function Flags({ flags }: { flags: Flag[] }) {
   const openGuide = useGuide();
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-bold text-slate-900">Accountant notes</h2>
-      <p className="mb-3 text-xs text-slate-500">Checked automatically on every change.</p>
+      <h2 className="text-sm font-bold text-slate-900">Watch-outs</h2>
+      <p className="mb-3 text-xs text-slate-500">Plan checks that run on every change.</p>
       {flags.length === 0 ? (
         <p className="text-sm text-slate-500">Nothing to flag. Add numbers to the plan below.</p>
       ) : (
@@ -28,6 +28,12 @@ export function Flags({ flags }: { flags: Flag[] }) {
                 <div>
                   <div className="text-sm font-semibold">{f.title}</div>
                   <div className="text-sm text-slate-700">{f.detail}</div>
+                  {f.action && (
+                    <div className="mt-1.5 text-sm text-slate-900">
+                      <span className="font-semibold">Next step: </span>
+                      {f.action}
+                    </div>
+                  )}
                   {f.topic && (
                     <button onClick={() => openGuide(f.topic)} className="mt-1 text-xs font-semibold text-brand hover:underline">
                       Why this matters

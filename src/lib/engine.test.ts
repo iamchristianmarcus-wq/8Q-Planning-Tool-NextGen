@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, applyScenario, computePlan, fundraisingPlan, securedOnly, simpleRunway } from './engine';
-import { examplePlan, NO_SCENARIO } from './sample';
+import { NO_SCENARIO } from './sample';
+import { excel2016Plan as examplePlan } from './testPlans';
 import type { Plan, PlanLine } from './types';
 
 /**
