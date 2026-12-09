@@ -1,66 +1,57 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# 8Q Operating Plan
 
-# 8Q Startup Operating & Planning Tool
+A one-screen, 8-quarter operating plan for startup founders, based on the classic "Company 8Q operating plan" spreadsheet: money in, money out, cash position and milestones in the same quarter columns, with the assumptions written underneath.
 
-An interactive 8-quarter financial planning, strategic runway modeling, and AI-powered operational tool designed for startup founders.
+**Principle: code does the math, AI does the talking.** All numbers come from tested calculations in `src/lib`. AI Insights (on demand) reads those results and adds strategic and operational commentary. It never calculates.
 
----
+## What it does
 
-## 🚀 Deploying to Netlify
+- **Plan grid**: revenue, grants, funding and cost lines per quarter, plus milestone rows. Type `250000`, `250k` or `1.5m`.
+- **Calculated results**: operating result (excl. funding), cash at end of each quarter, monthly burn, runway, cash-out month, funding gap.
+- **Secured vs. unsecured money**: grants and funding are marked secured or not. "Runway on secured money only" shows what happens if the hoped-for money never arrives.
+- **Stress test**: four dials (revenue later, revenue size, costs, unsecured money later) applied on top of the plan. The plan itself is never copied or changed.
+- **Accountant notes**: rule-based warnings on every change (cash-out date and when to start fundraising, dependence on unsecured money, thin buffers, spending spikes, burn growing faster than revenue, breakeven).
+- **AI Insights**: one click sends the plan to the server, which recomputes everything, builds a brief and asks the configured AI model for insights.
+- **Storage**: plans are saved in the browser. Save/open plan files (JSON) and export to Excel (CSV).
 
-This project is already pre-configured for seamless deployment to **Netlify** with:
-- `netlify.toml` (Build command: `npm run build`, Publish directory: `dist`)
-- `public/_redirects` (SPA client routing)
-- `netlify/functions/analyze.ts` (Serverless Netlify Function for Gemini AI analysis without needing a separate backend server)
+## Timing conventions
 
-### Step 1: Connect your repository or upload the files
-1. Push this code to **GitHub** (or your preferred Git host), OR use the Netlify CLI.
-2. In your [Netlify Dashboard](https://app.netlify.com):
-   - Click **"Add new site"** > **"Import an existing project"**.
-   - Select your repository.
-   - Netlify will automatically detect:
-     - **Build command**: `npm run build`
-     - **Publish directory**: `dist`
-     - **Functions directory**: `netlify/functions`
-   - Click **Deploy site**.
+- Grants and funding land at the start of their quarter.
+- Revenue and costs are spread evenly over the quarter's three months.
+- Runway = months from plan start until cash goes below zero.
 
-### Step 2: Configure Environment Variables
-In your Netlify site settings:
-1. Navigate to **Site configuration** > **Environment variables**.
-2. Add a new variable:
-   - **Key**: `GEMINI_API_KEY`
-   - **Value**: Your free-tier Gemini API key from [Google AI Studio](https://aistudio.google.com).
-3. Trigger a redeploy (or deploy cache clear) so the serverless function can access the key.
+## Development
 
----
+```bash
+npm install
+npm test          # calculation tests, incl. a check against the original Excel sheet
+npm run dev       # app only, no AI Insights
+npx netlify dev   # app + AI Insights function (needs the environment variables below)
+npm run build
+```
 
-## 💻 Run Locally
+## AI provider (Claude or Gemini)
 
-**Prerequisites:** Node.js (v18 or v20+)
+Set these in Netlify: Site configuration > Environment variables. See `.env.example`.
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Create a `.env` file (or set environment variables):
-   ```env
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-3. Run in development mode:
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:3000` in your browser.
+| Variable | Meaning |
+|---|---|
+| `AI_PROVIDER` | `claude` (default) or `gemini` |
+| `AI_MODEL` | Model id. Optional for Claude (default `claude-opus-5-5`), required for Gemini |
+| `AI_EFFORT` | Claude only: `low`, `medium` (default) or `high` |
+| `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` | Key for the chosen provider |
+| `AI_LIMIT_PER_CLIENT` | AI Insights per browser per month (default 4) |
+| `AI_MONTHLY_CALL_LIMIT` | AI Insights for the whole app per month (default 200) |
 
-4. Build for production:
-   ```bash
-   npm run build
-   ```
+Switching provider is a change of environment variables; the code for both lives in `server/ai.ts`.
 
-5. Regenerate project ZIP:
-   ```bash
-   npm run zip
-   ```
+**Set a monthly spend limit in your AI provider's console.** The per-browser limit can be bypassed by clearing browser storage; the app-wide limit and the provider spend limit are the real cost ceiling.
 
+## Structure
+
+```
+src/lib/         calculations, rules, validation, AI brief (shared by app and server)
+src/components/  UI
+server/          AI provider switch and usage limits
+netlify/functions/insights.ts   POST /api/insights
+```
