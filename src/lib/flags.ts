@@ -10,20 +10,22 @@ export interface Flag {
   severity: Severity;
   title: string;
   detail: string;
+  /** Founder guide topic that explains this flag. */
+  topic?: string;
 }
 
-/** Rule of thumb used in the rules below: a funding round takes about six months. */
-export const FUNDRAISING_LEAD_MONTHS = 6;
 /** Below this many months of cash, a quarter is flagged. */
 export const MIN_BUFFER_MONTHS = 6;
 
 const ORDER: Record<Severity, number> = { critical: 0, warning: 1, info: 2, good: 3 };
 
 function raiseBy(plan: Plan, cashOutMonth: number): string {
-  const startMonth = cashOutMonth - FUNDRAISING_LEAD_MONTHS;
+  const lead = plan.fundraising.leadMonths;
+  const startMonth = cashOutMonth - lead;
+  const basis = `With a fundraising lead time of ${lead} months (your setting)`;
   return startMonth <= 0
-    ? 'Fundraising takes about six months, so start now.'
-    : `Fundraising takes about six months, so start no later than ${monthLabel(plan.start, startMonth)}.`;
+    ? `${basis}, start investor talks now.`
+    : `${basis}, start investor talks no later than ${monthLabel(plan.start, startMonth)}.`;
 }
 
 /** Deterministic "accountant notes": rules that run on every change, no AI involved. */
@@ -41,6 +43,7 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       severity: 'critical',
       title: `Cash runs out in ${monthLabel(plan.start, base.cashOutMonth)}`,
       detail: `The plan is ${money(base.fundingGap, cur)} short at its lowest point. ${raiseBy(plan, base.cashOutMonth)}`,
+      topic: 'raise-timing',
     });
   }
 
@@ -59,7 +62,34 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       severity: 'warning',
       title: 'The plan depends on money that is not secured yet',
       detail: `Without ${list || 'the unsecured grants and funding'}, cash runs out in ${monthLabel(plan.start, securedBase.cashOutMonth)}. ${raiseBy(plan, securedBase.cashOutMonth)}`,
+      topic: 'secured-money',
     });
+  }
+
+  // 2b. Runway at today's burn vs. runway that follows the plan. Compared on secured money only,
+  // because "cash / today's burn" also counts only money already in the bank.
+  if (a.simpleRunway !== null && plan.openingCash > 0) {
+    const out = securedBase.cashOutMonth;
+    const planRunway = out ?? QUARTERS * 3;
+    const simple = Math.min(a.simpleRunway, 99);
+    const planText = out === null ? 'lasts through the whole plan' : `lasts ${planRunway.toFixed(1)} months`;
+    if (planRunway < simple - 1) {
+      flags.push({
+        id: 'runway-flattered',
+        severity: 'warning',
+        title: "Today's burn makes your runway look longer than it is",
+        detail: `Cash divided by today's net burn gives ${simple.toFixed(1)} months. With the hires and spending in your plan, and counting only secured money, cash ${planText}. Quote the plan number, not the simple one.`,
+        topic: 'runway',
+      });
+    } else if (planRunway > simple + 1 && base.totalRevenue > 0) {
+      flags.push({
+        id: 'runway-extended',
+        severity: 'good',
+        title: 'Planned revenue extends your runway',
+        detail: `At today's net burn cash lasts ${simple.toFixed(1)} months. With the revenue in your plan, and counting only secured money, cash ${planText}. Check that the revenue ramp is realistic, because the extra months depend on it.`,
+        topic: 'runway',
+      });
+    }
   }
 
   // 3. Thin buffer in some quarter (only when cash does not run out outright).
@@ -75,7 +105,8 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
         id: 'thin-buffer',
         severity: 'warning',
         title: `Thin cash buffer at the end of ${q(worst)}`,
-        detail: `${money(r.endCash, cur)} left covers ${r.monthsOfCash.toFixed(1)} months at that quarter's burn of ${money(r.monthlyBurn, cur)}/month. Aim for at least ${MIN_BUFFER_MONTHS}.`,
+        detail: `${money(r.endCash, cur)} left covers ${r.monthsOfCash.toFixed(1)} months at that quarter's net burn of ${money(r.monthlyBurn, cur)}/month. Aim for at least ${MIN_BUFFER_MONTHS}.`,
+        topic: 'burn',
       });
     }
   }
@@ -86,7 +117,8 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       id: 'horizon-end',
       severity: last.monthsOfCash < MIN_BUFFER_MONTHS ? 'warning' : 'info',
       title: `About ${last.monthsOfCash.toFixed(0)} months of cash left when the plan ends`,
-      detail: `At the end of ${q(QUARTERS - 1)} you burn ${money(last.monthlyBurn, cur)}/month with ${money(last.endCash, cur)} in the bank. The next round or breakeven has to be planned inside this horizon.`,
+      detail: `At the end of ${q(QUARTERS - 1)} your net burn is ${money(last.monthlyBurn, cur)}/month with ${money(last.endCash, cur)} in the bank. The next round or breakeven has to be planned inside this horizon.`,
+      topic: 'raise-timing',
     });
   }
 
@@ -98,6 +130,7 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
         severity: 'warning',
         title: `Your stress scenario breaks the plan in ${monthLabel(plan.start, scenario.cashOutMonth)}`,
         detail: `Under the scenario dials you would be ${money(scenario.fundingGap, cur)} short. Decide now what you would cut or raise if this happens.`,
+        topic: 'stress-test',
       });
     } else if (scenario.cashOutMonth === null) {
       flags.push({
@@ -105,6 +138,7 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
         severity: 'good',
         title: 'The plan survives your stress scenario',
         detail: `Lowest cash under stress: ${money(scenario.lowestCash, cur)}.`,
+        topic: 'stress-test',
       });
     }
   }
@@ -120,6 +154,7 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       severity: 'info',
       title: `Spending spike in ${q(peak)}`,
       detail: `${money(costs[peak], cur)} is ${(costs[peak] / median).toFixed(1)}x a typical quarter. Check that it is timed after the money arrives and is tied to a milestone.`,
+      topic: 'timing-items',
     });
   }
 
@@ -132,7 +167,8 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       id: 'burn-growing',
       severity: 'info',
       title: 'Costs grow faster than revenue',
-      detail: `From ${q(0)} to ${q(QUARTERS - 1)}, quarterly costs grow by ${money(costGrowth, cur)} and revenue by ${money(revenueGrowth, cur)}. Burn is rising, not falling.`,
+      detail: `From ${q(0)} to ${q(QUARTERS - 1)}, quarterly costs grow by ${money(costGrowth, cur)} and revenue by ${money(revenueGrowth, cur)}. Net burn is rising, not falling.`,
+      topic: 'default-alive',
     });
   }
 
@@ -143,6 +179,7 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       severity: 'info',
       title: 'No revenue in the plan',
       detail: 'Investors will ask when the first customer pays. Add a revenue line, even a small one, to show the path.',
+      topic: 'revenue-timing',
     });
   }
 
@@ -153,7 +190,8 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       id: 'breakeven',
       severity: 'good',
       title: `Operating breakeven in ${q(breakeven)}`,
-      detail: `Revenue and grants cover costs from ${q(breakeven)}.`,
+      detail: `Revenue and grants cover costs from ${q(breakeven)}. Net burn turns negative: the company makes money.`,
+      topic: 'default-alive',
     });
   }
 

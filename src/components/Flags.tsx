@@ -1,5 +1,6 @@
 import { AlertOctagon, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import type { Flag } from '../lib/flags';
+import { useGuide } from './Guide';
 
 const STYLE = {
   critical: { icon: AlertOctagon, box: 'border-red-200 bg-red-50', icon_: 'text-red-600' },
@@ -9,6 +10,7 @@ const STYLE = {
 };
 
 export function Flags({ flags }: { flags: Flag[] }) {
+  const openGuide = useGuide();
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="text-sm font-bold text-slate-900">Accountant notes</h2>
@@ -26,6 +28,11 @@ export function Flags({ flags }: { flags: Flag[] }) {
                 <div>
                   <div className="text-sm font-semibold">{f.title}</div>
                   <div className="text-sm text-slate-700">{f.detail}</div>
+                  {f.topic && (
+                    <button onClick={() => openGuide(f.topic)} className="mt-1 text-xs font-semibold text-brand hover:underline">
+                      Why this matters
+                    </button>
+                  )}
                 </div>
               </li>
             );

@@ -29,6 +29,7 @@ export function sanitizePlan(input: unknown): Plan | null {
   if (!isObj(input) || !Array.isArray(input.lines)) return null;
   const start = isObj(input.start) ? input.start : {};
   const scenario = isObj(input.scenario) ? input.scenario : {};
+  const fr = isObj(input.fundraising) ? input.fundraising : {};
   const currency = CURRENCIES.includes(input.currency as Currency) ? (input.currency as Currency) : 'DKK';
 
   const lines = input.lines
@@ -70,6 +71,13 @@ export function sanitizePlan(input: unknown): Plan | null {
       revenueChangePct: clampInt(scenario.revenueChangePct, -100, 100),
       costChangePct: clampInt(scenario.costChangePct, -50, 100),
       fundingDelayQ: clampInt(scenario.fundingDelayQ, 0, 4),
+    },
+    // Plans saved before these settings existed get the defaults.
+    fundraising: {
+      leadMonths: clampInt(fr.leadMonths ?? 9, 1, 24),
+      targetRunwayMonths: clampInt(fr.targetRunwayMonths ?? 18, 6, 36),
+      bufferPct: clampInt(fr.bufferPct ?? 20, 0, 100),
+      postRaiseBurn: fr.postRaiseBurn === null || fr.postRaiseBurn === undefined ? null : Math.max(0, num(fr.postRaiseBurn)),
     },
   };
 }

@@ -34,3 +34,17 @@ describe('sanitizePlan', () => {
     expect(p.scenario.costChangePct).toBe(-50);
   });
 });
+
+describe('fundraising settings', () => {
+  it('get defaults when an older saved plan has none', () => {
+    const old = JSON.parse(JSON.stringify(examplePlan()));
+    delete old.fundraising;
+    expect(sanitizePlan(old)!.fundraising).toEqual({ leadMonths: 9, targetRunwayMonths: 18, bufferPct: 20, postRaiseBurn: null });
+  });
+
+  it('are clamped', () => {
+    const p = JSON.parse(JSON.stringify(examplePlan()));
+    p.fundraising = { leadMonths: 99, targetRunwayMonths: 1, bufferPct: -5, postRaiseBurn: -10 };
+    expect(sanitizePlan(p)!.fundraising).toEqual({ leadMonths: 24, targetRunwayMonths: 6, bufferPct: 0, postRaiseBurn: 0 });
+  });
+});

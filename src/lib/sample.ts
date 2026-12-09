@@ -1,6 +1,9 @@
-import type { Plan, Scenario } from './types';
+import type { FundraisingSettings, Plan, Scenario } from './types';
 
 export const NO_SCENARIO: Scenario = { revenueDelayQ: 0, revenueChangePct: 0, costChangePct: 0, fundingDelayQ: 0 };
+
+/** Defaults: talks start 9 months before cash runs out; raise 18 months of runway plus 20%. */
+export const DEFAULT_FUNDRAISING: FundraisingSettings = { leadMonths: 9, targetRunwayMonths: 18, bufferPct: 20, postRaiseBurn: null };
 
 let counter = 0;
 export const newId = () => `${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -12,11 +15,11 @@ export function examplePlan(): Plan {
     company: 'Example: hardware startup (8Q sheet, June 2016)',
     currency: 'USD',
     start: { year: 2015, quarter: 3 },
-    openingCash: 0,
+    // The sheet books the $2.5M convertible note as Q3 2015 income; here it is the cash in the bank at the start.
+    openingCash: 2500000,
     lines: [
       { id: 'rev-sales', label: 'Sales', kind: 'revenue', values: [0, 0, 0, 0, 0, 0, 0, 360000] },
       { id: 'grant-1', label: 'Federal grant #1 (budgeted)', kind: 'grant', secured: true, values: [0, 125000, 0, 150000, 0, 350000, 700000, 0] },
-      { id: 'fund-note', label: 'Convertible note', kind: 'funding', secured: true, values: [2500000, 0, 0, 0, 0, 0, 0, 0] },
       { id: 'fund-a', label: 'Series A', kind: 'funding', secured: false, values: [0, 0, 0, 0, 6500000, 0, 0, 0] },
       { id: 'cost-people', label: 'People', kind: 'cost', values: [110000, 125000, 170000, 180000, 225000, 350000, 375000, 400000] },
       { id: 'cost-rent', label: 'Rent', kind: 'cost', values: [0, 15000, 22500, 27000, 27000, 27000, 75000, 75000] },
@@ -41,6 +44,7 @@ export function examplePlan(): Plan {
       '7. Operating breakeven in 2018 at $15M/yr revenue.',
     ].join('\n'),
     scenario: { ...NO_SCENARIO },
+    fundraising: { ...DEFAULT_FUNDRAISING },
   };
 }
 
@@ -70,5 +74,6 @@ export function blankPlan(start: Plan['start']): Plan {
     ],
     assumptions: '',
     scenario: { ...NO_SCENARIO },
+    fundraising: { ...DEFAULT_FUNDRAISING },
   };
 }

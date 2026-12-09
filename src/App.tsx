@@ -1,4 +1,4 @@
-import { BrainCircuit, Download, FilePlus2, FileSpreadsheet, FolderOpen, MoreHorizontal, Upload } from 'lucide-react';
+import { BookOpen, BrainCircuit, Download, FilePlus2, FileSpreadsheet, FolderOpen, MoreHorizontal, Upload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CashChart } from './components/CashChart';
 import { Flags } from './components/Flags';
@@ -8,6 +8,8 @@ import { PlanGrid } from './components/PlanGrid';
 import { ScenarioPanel } from './components/ScenarioPanel';
 import { AmountInput } from './components/AmountInput';
 import { useConfirm } from './components/ConfirmDialog';
+import { FundraisingPanel } from './components/FundraisingPanel';
+import { GuideProvider, useGuide } from './components/Guide';
 import { analyze } from './lib/engine';
 import { planToCsv } from './lib/exportCsv';
 import { buildFlags } from './lib/flags';
@@ -46,6 +48,15 @@ function loadInsight(): InsightState {
 }
 
 export default function App() {
+  return (
+    <GuideProvider>
+      <Planner />
+    </GuideProvider>
+  );
+}
+
+function Planner() {
+  const openGuide = useGuide();
   const [plan, setPlan] = useState<Plan>(() => loadPlan() ?? examplePlan());
   const [saveFailed, setSaveFailed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -130,6 +141,9 @@ export default function App() {
             className="min-w-0 flex-1 rounded-md border border-transparent px-2 py-1 text-lg font-bold hover:border-slate-200 focus:border-brand focus:outline-none"
           />
           {saveFailed && <span className="text-xs text-red-600">Not saved: browser storage is full or blocked</span>}
+          <button onClick={() => openGuide()} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <BookOpen size={16} /> <span className="hidden sm:inline">Founder guide</span>
+          </button>
           <button
             onClick={runInsights}
             disabled={insight.status === 'loading'}
@@ -236,6 +250,7 @@ export default function App() {
             <ScenarioPanel scenario={plan.scenario} onChange={(scenario) => update((p) => ({ ...p, scenario }))} />
           </div>
         </div>
+        <FundraisingPanel plan={plan} analysis={analysis} onChange={(fundraising) => update((p) => ({ ...p, fundraising }))} />
         <PlanGrid plan={plan} analysis={analysis} update={update} confirm={confirm} />
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <h2 className="text-sm font-bold text-slate-900">Key assumptions</h2>

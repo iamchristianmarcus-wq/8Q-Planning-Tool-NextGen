@@ -51,7 +51,8 @@ export function buildInsightBrief(plan: Plan, a: Analysis, flags: Flag[]): strin
   const totals = [
     row('Operating result (excl. funding)', b.map((r) => r.operatingResult)),
     row('Cash at end of quarter', b.map((r) => r.endCash)),
-    row('Monthly burn', b.map((r) => r.monthlyBurn)),
+    row('Gross burn per month', b.map((r) => r.grossBurn)),
+    row('Net burn per month (negative = cash positive)', b.map((r) => r.netBurn)),
     row('Months of cash at that burn', b.map((r) => (!Number.isFinite(r.monthsOfCash) ? 'not burning' : r.monthsOfCash > 24 ? 'over 24' : r.monthsOfCash.toFixed(1)))),
   ];
   const milestoneRows = plan.milestones.map((m) => row(m.label, m.values));
@@ -79,9 +80,11 @@ ${plan.assumptions.trim() || '(none written)'}
 </plan>
 
 <results>
+Runway at today's net burn (cash in bank / first-quarter net burn): ${a.simpleRunway === null || plan.openingCash <= 0 ? 'not meaningful (no opening cash or not burning)' : `${a.simpleRunway.toFixed(1)} months`}
 Base plan: ${summary(a.base, plan)}
 Without unsecured grants and funding: ${summary(a.securedBase, plan)}
 ${scenarioText}
+Fundraising (founder settings: ${plan.fundraising.leadMonths} months lead time, ${plan.fundraising.targetRunwayMonths} months target runway, ${plan.fundraising.bufferPct}% buffer): raise target ${money(a.fundraising.raiseTarget, c)} based on net burn after the round of ${money(a.fundraising.postRaiseBurn, c)}/month (${a.fundraising.burnFromPlan ? 'average of last four quarters' : 'set by founder'}); start investor talks ${a.fundraising.startTalksMonth === null ? 'no deadline within the plan' : a.fundraising.startTalksMonth <= 0 ? 'now' : `by ${monthLabel(plan.start, a.fundraising.startTalksMonth)}`}.
 </results>
 
 <app_flags>

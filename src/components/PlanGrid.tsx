@@ -6,14 +6,15 @@ import { newId } from '../lib/sample';
 import { QUARTERS, type LineKind, type Milestone, type Plan, type PlanLine } from '../lib/types';
 import { AmountInput } from './AmountInput';
 import type { Confirm } from './ConfirmDialog';
+import { InfoButton } from './Guide';
 
 type Update = (fn: (p: Plan) => Plan) => void;
 
-const SECTIONS: { kind: LineKind; title: string; hint: string; newLabel: string }[] = [
-  { kind: 'revenue', title: 'Revenue', hint: 'Cash from customers, when it hits the bank (not when invoiced). Excl. VAT.', newLabel: 'New revenue stream' },
-  { kind: 'grant', title: 'Grants', hint: 'Non-dilutive money. Mark as secured only when signed.', newLabel: 'New grant' },
-  { kind: 'funding', title: 'Funding', hint: 'Equity and loans. Mark as secured only when the money is committed.', newLabel: 'New funding round' },
-  { kind: 'cost', title: 'Costs', hint: 'All cash out. Salaries incl. employer taxes, equipment, rent, tools, travel.', newLabel: 'New cost' },
+const SECTIONS: { kind: LineKind; title: string; hint: string; newLabel: string; topic: string }[] = [
+  { kind: 'revenue', title: 'Revenue', hint: 'Cash from customers, when it hits the bank (not when invoiced). Excl. VAT.', newLabel: 'New revenue stream', topic: 'revenue-timing' },
+  { kind: 'grant', title: 'Grants', hint: 'Non-dilutive money. Each payout in the quarter it arrives. Mark as secured only when signed.', newLabel: 'New grant', topic: 'secured-money' },
+  { kind: 'funding', title: 'Funding', hint: 'Equity and loans. Mark as secured only when the money is committed.', newLabel: 'New funding round', topic: 'secured-money' },
+  { kind: 'cost', title: 'Costs', hint: 'All cash out (gross burn). Salaries incl. employer costs, equipment, rent, tools. Lumpy payments in the quarter they are paid.', newLabel: 'New cost', topic: 'timing-items' },
 ];
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -40,9 +41,15 @@ export function PlanGrid({ plan, analysis, update, confirm }: { plan: Plan; anal
   const cellClass = 'px-1 py-1';
   const labelCol = 'sticky left-0 z-10 bg-white px-2 py-1';
 
-  const totalRow = (title: string, values: number[], opts: { bold?: boolean; negativeRed?: boolean; noTotal?: boolean; fmt?: (v: number) => string } = {}) => (
+  const totalRow = (
+    title: string,
+    values: number[],
+    opts: { bold?: boolean; negativeRed?: boolean; noTotal?: boolean; topic?: string; fmt?: (v: number) => string } = {},
+  ) => (
     <tr className={opts.bold ? 'border-t-2 border-slate-300' : 'border-t border-slate-100'}>
-      <th scope="row" className={`${labelCol} text-left text-sm ${opts.bold ? 'font-bold' : 'font-medium text-slate-600'}`}>{title}</th>
+      <th scope="row" className={`${labelCol} text-left text-sm ${opts.bold ? 'font-bold' : 'font-medium text-slate-600'}`}>
+        <span className="flex items-center gap-1.5">{title} {opts.topic && <InfoButton topic={opts.topic} label={title} />}</span>
+      </th>
       {values.map((v, i) => (
         <td key={i} className={`num ${cellClass} px-3 text-right text-sm ${opts.bold ? 'font-bold' : ''} ${opts.negativeRed && v < 0 ? 'bg-red-50 text-red-700' : ''}`}>
           {opts.fmt ? opts.fmt(v) : Math.round(v).toLocaleString('en-US')}
@@ -79,7 +86,8 @@ export function PlanGrid({ plan, analysis, update, confirm }: { plan: Plan; anal
               <tbody key={s.kind}>
                 <tr>
                   <th colSpan={11} scope="rowgroup" className="sticky left-0 bg-slate-50 px-2 pt-3 pb-1 text-left">
-                    <span className="text-xs font-bold uppercase tracking-wide text-slate-700">{s.title}</span>
+                    <span className="text-xs font-bold uppercase tracking-wide text-slate-700">{s.title}</span>{' '}
+                    <InfoButton topic={s.topic} label={s.title} />
                     <span className="ml-2 text-xs font-normal text-slate-500">{s.hint}</span>
                   </th>
                 </tr>
@@ -138,17 +146,23 @@ export function PlanGrid({ plan, analysis, update, confirm }: { plan: Plan; anal
                 Results (calculated)
               </th>
             </tr>
-            {totalRow('Operating result (excl. funding)', base.map((q) => q.operatingResult), {})}
-            {totalRow('Net cash flow', base.map((q) => q.netCashFlow))}
-            {totalRow('Cash at end of quarter', base.map((q) => q.endCash), { bold: true, negativeRed: true, noTotal: true })}
-            {totalRow('Months of cash at this burn', base.map((q) => q.monthsOfCash), {
+            {totalRow('Operating result (excl. funding)', base.map((q) => q.operatingResult), { topic: 'operating-result' })}
+            {totalRow('Net cash flow', base.map((q) => q.netCashFlow), { topic: 'operating-result' })}
+            {totalRow('Cash at end of quarter', base.map((q) => q.endCash), { bold: true, negativeRed: true, noTotal: true, topic: 'runway' })}
+            {totalRow('Gross burn per month', base.map((q) => q.grossBurn), { noTotal: true, topic: 'burn' })}
+            {totalRow('Net burn per month', base.map((q) => q.netBurn), {
+              topic: 'burn',
+              fmt: (v) => (v <= 0 ? 'cash positive' : Math.round(v).toLocaleString('en-US')),
+            })}
+            {totalRow('Months of cash at this net burn', base.map((q) => q.monthsOfCash), {
+              topic: 'runway',
               fmt: (v) => (!Number.isFinite(v) ? 'not burning' : v > 24 ? '24+' : v.toFixed(1)),
             })}
           </tbody>
           <tbody>
             <tr>
               <th colSpan={11} scope="rowgroup" className="sticky left-0 bg-slate-50 px-2 pt-3 pb-1 text-left">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-700">Milestones</span>
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-700">Milestones</span> <InfoButton topic="milestones" />
                 <span className="ml-2 text-xs font-normal text-slate-500">Hires, product, customers. This is what the money buys.</span>
               </th>
             </tr>

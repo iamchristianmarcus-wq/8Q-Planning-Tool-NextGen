@@ -40,6 +40,18 @@ export interface Scenario {
   fundingDelayQ: number;
 }
 
+/** Fundraising assumptions the founder can change. */
+export interface FundraisingSettings {
+  /** Months from first investor conversation to money in the bank. */
+  leadMonths: number;
+  /** Months of runway the next round should buy. */
+  targetRunwayMonths: number;
+  /** Safety buffer on top, in percent. */
+  bufferPct: number;
+  /** Monthly net burn after the round. null = use the plan's average. */
+  postRaiseBurn: number | null;
+}
+
 export interface Plan {
   version: 1;
   company: string;
@@ -52,6 +64,7 @@ export interface Plan {
   milestones: Milestone[];
   assumptions: string;
   scenario: Scenario;
+  fundraising: FundraisingSettings;
 }
 
 export interface QuarterResult {
@@ -65,9 +78,13 @@ export interface QuarterResult {
   netCashFlow: number;
   startCash: number;
   endCash: number;
-  /** Monthly operating burn in this quarter (0 if operating result is positive). */
+  /** Gross burn: all costs per month. */
+  grossBurn: number;
+  /** Net burn: costs minus revenue and grant payouts, per month. Negative = cash positive. */
+  netBurn: number;
+  /** Net burn, floored at 0. */
   monthlyBurn: number;
-  /** endCash / monthlyBurn. Infinity when not burning. */
+  /** endCash / net burn. Infinity when not burning. */
   monthsOfCash: number;
 }
 

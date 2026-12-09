@@ -70,7 +70,10 @@ export function computePlan(openingCash: number, lines: PlanLine[]): PlanResult 
     }
 
     cash = startCash + netCashFlow;
-    const monthlyBurn = operatingResult < 0 ? -operatingResult / 3 : 0;
+    // Net burn = gross burn (all costs) minus cash coming in from revenue and grants.
+    const grossBurn = costs / 3;
+    const netBurn = -operatingResult / 3;
+    const monthlyBurn = Math.max(0, netBurn);
 
     quarters.push({
       revenue,
@@ -81,6 +84,8 @@ export function computePlan(openingCash: number, lines: PlanLine[]): PlanResult 
       netCashFlow,
       startCash,
       endCash: cash,
+      grossBurn,
+      netBurn,
       monthlyBurn,
       monthsOfCash: monthlyBurn > 0 ? Math.max(0, cash) / monthlyBurn : Infinity,
     });
@@ -103,6 +108,59 @@ export interface Analysis {
   /** Base plan with only secured grants and funding. */
   securedBase: PlanResult;
   scenarioActive: boolean;
+  /** Runway the simple way: cash today / net burn in the first quarter. null = not burning. */
+  simpleRunway: number | null;
+  fundraising: FundraisingResult;
+}
+
+export interface FundraisingResult {
+  /** Monthly net burn used for the raise. */
+  postRaiseBurn: number;
+  /** true when postRaiseBurn comes from the plan, false when the founder typed it. */
+  burnFromPlan: boolean;
+  /** postRaiseBurn x target runway. */
+  base: number;
+  buffer: number;
+  /** base + buffer. 0 when the plan is not burning. */
+  raiseTarget: number;
+  /** Month (offset from plan start) by which investor talks should start, based on secured money only. null = no raise needed within the plan. */
+  startTalksMonth: number | null;
+  /** Month cash runs out on secured money only. */
+  securedCashOutMonth: number | null;
+}
+
+/**
+ * Burn after the raise, from the plan: the average monthly net burn over the last four quarters,
+ * where the plan is closest to post-raise spending.
+ */
+export function planPostRaiseBurn(r: PlanResult): number {
+  const lastFour = r.quarters.slice(-4);
+  return Math.max(0, sum(lastFour.map((q) => q.netBurn)) / lastFour.length);
+}
+
+/** How much to raise and when to start talking to investors. */
+export function fundraisingPlan(plan: Plan, base: PlanResult, securedBase: PlanResult): FundraisingResult {
+  const f = plan.fundraising;
+  const burnFromPlan = f.postRaiseBurn === null;
+  const postRaiseBurn = burnFromPlan ? planPostRaiseBurn(base) : Math.max(0, f.postRaiseBurn ?? 0);
+  const baseAmount = postRaiseBurn * f.targetRunwayMonths;
+  const buffer = baseAmount * (f.bufferPct / 100);
+  const securedCashOutMonth = securedBase.cashOutMonth;
+  return {
+    postRaiseBurn,
+    burnFromPlan,
+    base: baseAmount,
+    buffer,
+    raiseTarget: baseAmount + buffer,
+    startTalksMonth: securedCashOutMonth === null ? null : securedCashOutMonth - f.leadMonths,
+    securedCashOutMonth,
+  };
+}
+
+/** Cash today divided by the first quarter's net burn: the number founders usually quote. */
+export function simpleRunway(openingCash: number, first: QuarterResult): number | null {
+  if (first.netBurn <= 0) return null;
+  return Math.max(0, openingCash) / first.netBurn;
 }
 
 export function isScenarioActive(plan: Plan): boolean {
@@ -111,10 +169,14 @@ export function isScenarioActive(plan: Plan): boolean {
 }
 
 export function analyze(plan: Plan): Analysis {
+  const base = computePlan(plan.openingCash, plan.lines);
+  const securedBase = computePlan(plan.openingCash, securedOnly(plan.lines));
   return {
-    base: computePlan(plan.openingCash, plan.lines),
+    base,
     scenario: computePlan(plan.openingCash, applyScenario(plan)),
-    securedBase: computePlan(plan.openingCash, securedOnly(plan.lines)),
+    securedBase,
     scenarioActive: isScenarioActive(plan),
+    simpleRunway: simpleRunway(plan.openingCash, base.quarters[0]),
+    fundraising: fundraisingPlan(plan, base, securedBase),
   };
 }
