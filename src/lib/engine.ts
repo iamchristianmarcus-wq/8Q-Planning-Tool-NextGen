@@ -2,9 +2,9 @@ import { QUARTERS, type Plan, type PlanLine, type PlanResult, type QuarterResult
 
 /**
  * Timing convention (documented so the numbers can be checked by hand):
- * - Grants and funding land at the START of their quarter.
+ * - Grants and funding land at the start of the selected month.
  * - Revenue and costs are spread evenly over the quarter's three months.
- * End-of-quarter cash does not depend on this; only the cash-out month does.
+ * End-of-quarter cash does not depend on this; the funding gap and cash-out month can change.
  */
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -16,7 +16,7 @@ function valueAt(line: PlanLine, q: number): number {
 
 function shift(values: number[], by: number): number[] {
   if (by <= 0) return values.slice(0, QUARTERS);
-  return Array.from({ length: QUARTERS }, (_, i) => (i - by >= 0 ? values[i - by] ?? 0 : 0));
+  return Array.from({ length: QUARTERS }, (_, i) => (i - by >= 0 ? (values[i - by] ?? 0) : 0));
 }
 
 /** Return the plan's lines with the scenario dials applied. Base data is not modified. */
@@ -44,6 +44,7 @@ export function securedOnly(lines: PlanLine[]): PlanLine[] {
 export function computePlan(openingCash: number, lines: PlanLine[]): PlanResult {
   const quarters: QuarterResult[] = [];
   let cash = Number.isFinite(openingCash) ? openingCash : 0;
+  let trough = cash;
   let cashOutMonth: number | null = cash < 0 ? 0 : null;
 
   for (let q = 0; q < QUARTERS; q++) {
@@ -56,19 +57,22 @@ export function computePlan(openingCash: number, lines: PlanLine[]): PlanResult 
     const netCashFlow = operatingResult + funding;
 
     const startCash = cash;
-    // Lump sums arrive at the start of the quarter; operations run evenly over 3 months.
-    const lumpSums = grants + funding;
-    const monthlyOps = (revenue - costs) / 3;
-    const afterLumps = startCash + lumpSums;
-    if (cashOutMonth === null) {
-      if (afterLumps < 0) {
-        // Only possible with negative lump sums, e.g. a loan repayment entered as negative funding.
-        cashOutMonth = q * 3;
-      } else if (monthlyOps < 0 && afterLumps / -monthlyOps < 3) {
-        cashOutMonth = q * 3 + afterLumps / -monthlyOps;
+    const ops = (revenue - costs) / 3;
+    for (let m = 1; m <= 3; m++) {
+      cash += sum(
+        lines
+          .filter((l) => (l.kind === 'funding' || l.kind === 'grant') && (l.receiptMonth ?? 1) === m)
+          .map((l) => valueAt(l, q)),
+      );
+      if (Math.abs(cash) < 1e-8) cash = 0;
+      if (cashOutMonth === null) {
+        if (cash < 0) cashOutMonth = q * 3 + m - 1;
+        else if (cash + ops < -1e-8) cashOutMonth = q * 3 + m - 1 + cash / -ops;
       }
+      trough = Math.min(trough, cash, cash + ops);
+      cash += ops;
     }
-
+    if (trough > -1e-8) trough = 0;
     cash = startCash + netCashFlow;
     // Net burn = gross burn (all costs) minus cash coming in from revenue and grants.
     const grossBurn = costs / 3;
@@ -96,7 +100,7 @@ export function computePlan(openingCash: number, lines: PlanLine[]): PlanResult 
     quarters,
     cashOutMonth,
     lowestCash,
-    fundingGap: Math.max(0, -Math.min(lowestCash, Number.isFinite(openingCash) ? openingCash : 0)),
+    fundingGap: Math.max(0, -trough),
     totalRevenue: sum(quarters.map((r) => r.revenue)),
     totalCosts: sum(quarters.map((r) => r.costs)),
   };
@@ -105,7 +109,7 @@ export function computePlan(openingCash: number, lines: PlanLine[]): PlanResult 
 export interface Analysis {
   base: PlanResult;
   scenario: PlanResult;
-  /** Base plan with only secured grants and funding. */
+  /** Committed inflows only, preserving all outflows. */
   securedBase: PlanResult;
   scenarioActive: boolean;
   /** Runway the simple way: cash today / net burn in the first quarter. null = not burning. */
@@ -170,7 +174,12 @@ export function isScenarioActive(plan: Plan): boolean {
 
 export function analyze(plan: Plan): Analysis {
   const base = computePlan(plan.openingCash, plan.lines);
-  const securedBase = computePlan(plan.openingCash, securedOnly(plan.lines));
+  const securedBase = computePlan(
+    plan.openingCash,
+    plan.lines.map((l) =>
+      l.kind === 'cost' || l.secured ? l : { ...l, values: l.values.map((v) => Math.min(v, 0)) },
+    ),
+  );
   return {
     base,
     scenario: computePlan(plan.openingCash, applyScenario(plan)),

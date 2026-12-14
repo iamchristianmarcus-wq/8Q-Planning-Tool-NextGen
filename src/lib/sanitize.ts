@@ -12,7 +12,8 @@ export const LIMITS = {
 
 const KINDS: LineKind[] = ['revenue', 'grant', 'funding', 'cost'];
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
 const num = (v: unknown, fallback = 0) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
@@ -44,7 +45,10 @@ export function sanitizePlan(input: unknown): Plan | null {
         label: str(l.label, LIMITS.label, 'Untitled'),
         kind,
         values,
-        ...(kind === 'grant' || kind === 'funding' ? { secured: l.secured === true } : {}),
+        ...(l.receiptMonth != null && (kind === 'grant' || kind === 'funding')
+          ? { receiptMonth: clampInt(l.receiptMonth ?? 1, 1, 3) }
+          : {}),
+        ...(kind !== 'cost' && (kind !== 'revenue' || l.secured != null) ? { secured: l.secured === true } : {}),
       };
     });
 
@@ -53,15 +57,68 @@ export function sanitizePlan(input: unknown): Plan | null {
     .slice(0, LIMITS.milestones)
     .map((m, i) => ({
       id: id(m.id, 100 + i),
+      ...(Array.isArray(m.tasks)
+        ? {
+            tasks: m.tasks.slice(0, 8).map((t) => {
+              const x = isObj(t) ? t : {};
+              return {
+                owner: str(x.owner, 80),
+                due: str(x.due, 10),
+                status: str(x.status, 24),
+                fundingId: str(x.fundingId, 40),
+              };
+            }),
+          }
+        : {}),
       label: str(m.label, LIMITS.label, 'Milestone'),
-      values: Array.from({ length: QUARTERS }, (_, q) => str(Array.isArray(m.values) ? m.values[q] : '', LIMITS.milestoneText)),
+      values: Array.from({ length: QUARTERS }, (_, q) =>
+        str(Array.isArray(m.values) ? m.values[q] : '', LIMITS.milestoneText),
+      ),
     }));
 
   return {
     version: 1,
+    ...(Array.isArray(input.risks)
+      ? {
+          risks: input.risks
+            .filter(isObj)
+            .slice(0, 30)
+            .map((r) => ({
+              claim: str(r.claim, 240),
+              evidence: str(r.evidence, 240),
+              confidence: str(r.confidence, 12),
+            })),
+        }
+      : {}),
+    ...(Array.isArray(input.reviews)
+      ? {
+          reviews: input.reviews.filter(isObj).map((r) => ({
+            period: str(r.period, 12),
+            currency: str(r.currency, 4),
+            opening: num(r.opening),
+            closing: num(r.closing),
+            notes: str(r.notes, 4000),
+            rows: Array.isArray(r.rows)
+              ? r.rows
+                  .filter(isObj)
+                  .slice(0, 40)
+                  .map((x) => ({
+                    label: str(x.label, 80),
+                    kind: str(x.kind, 16),
+                    planned: num(x.planned),
+                    actual: num(x.actual),
+                  }))
+              : [],
+            outcomes: Array.isArray(r.outcomes) ? r.outcomes.slice(0, 15).map((x) => str(x, 500)) : [],
+          })),
+        }
+      : {}),
     company: str(input.company, LIMITS.company, 'My startup'),
     currency,
-    start: { year: clampInt(start.year ?? new Date().getFullYear(), 1990, 2100), quarter: clampInt(start.quarter ?? 1, 1, 4) },
+    start: {
+      year: clampInt(start.year ?? new Date().getFullYear(), 1990, 2100),
+      quarter: clampInt(start.quarter ?? 1, 1, 4),
+    },
     openingCash: num(input.openingCash),
     lines,
     milestones,
@@ -77,7 +134,8 @@ export function sanitizePlan(input: unknown): Plan | null {
       leadMonths: clampInt(fr.leadMonths ?? 9, 1, 24),
       targetRunwayMonths: clampInt(fr.targetRunwayMonths ?? 18, 6, 36),
       bufferPct: clampInt(fr.bufferPct ?? 20, 0, 100),
-      postRaiseBurn: fr.postRaiseBurn === null || fr.postRaiseBurn === undefined ? null : Math.max(0, num(fr.postRaiseBurn)),
+      postRaiseBurn:
+        fr.postRaiseBurn === null || fr.postRaiseBurn === undefined ? null : Math.max(0, num(fr.postRaiseBurn)),
     },
   };
 }

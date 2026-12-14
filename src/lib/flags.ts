@@ -46,13 +46,14 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       title: `Cash runs out in ${monthLabel(plan.start, base.cashOutMonth)}`,
       detail: `The plan is ${money(base.fundingGap, cur)} short at its lowest point. ${raiseBy(plan, base.cashOutMonth)}`,
       topic: 'raise-timing',
-      action: 'List three ways to close the gap (raise, cut, bring revenue forward) and book the first investor meetings this month.',
+      action:
+        'List three ways to close the gap (raise, cut, bring revenue forward) and book the first investor meetings this month.',
     });
   }
 
   // 2. The plan only works if unsecured money arrives.
   if (base.cashOutMonth === null && securedBase.cashOutMonth !== null) {
-    const unsecured = plan.lines.filter((l) => (l.kind === 'grant' || l.kind === 'funding') && !l.secured && l.values.some((v) => v !== 0));
+    const unsecured = plan.lines.filter((l) => l.kind !== 'cost' && !l.secured && l.values.some((v) => v !== 0));
     const list = unsecured
       .map((l) => {
         const firstQ = l.values.findIndex((v) => v !== 0);
@@ -64,9 +65,10 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       id: 'depends-on-unsecured',
       severity: 'warning',
       title: 'The plan depends on money that is not secured yet',
-      detail: `Without ${list || 'the unsecured grants and funding'}, cash runs out in ${monthLabel(plan.start, securedBase.cashOutMonth)}. ${raiseBy(plan, securedBase.cashOutMonth)}`,
+      detail: `Without ${list || 'uncommitted inflows'}, cash runs out in ${monthLabel(plan.start, securedBase.cashOutMonth)}. ${raiseBy(plan, securedBase.cashOutMonth)}`,
       topic: 'secured-money',
-      action: 'Put the start date for investor talks in your calendar, and write down plan B: what you cut, and when, if the money is late.',
+      action:
+        'Put the start date for investor talks in your calendar, and write down plan B: what you cut, and when, if the money is late.',
     });
   }
 
@@ -91,7 +93,7 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
         id: 'runway-extended',
         severity: 'good',
         title: 'Planned revenue extends your runway',
-        detail: `At today's net burn cash lasts ${simple.toFixed(1)} months. With the revenue in your plan, and counting only secured money, cash ${planText}. Check that the revenue ramp is realistic, because the extra months depend on it.`,
+        detail: `At today's net burn cash lasts ${simple.toFixed(1)} months. With committed inflows, cash ${planText}. Check when those payments are due.`,
         topic: 'runway',
         action: 'Set the stress dial "Revenue arrives later" to one quarter and check that the plan still holds.',
       });
@@ -103,7 +105,12 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
     let worst = -1;
     base.quarters.forEach((r, i) => {
       // The last quarter is covered by the horizon-end rule.
-      if (i < QUARTERS - 1 && r.monthsOfCash < MIN_BUFFER_MONTHS && (worst < 0 || r.monthsOfCash < base.quarters[worst].monthsOfCash)) worst = i;
+      if (
+        i < QUARTERS - 1 &&
+        r.monthsOfCash < MIN_BUFFER_MONTHS &&
+        (worst < 0 || r.monthsOfCash < base.quarters[worst].monthsOfCash)
+      )
+        worst = i;
     });
     if (worst >= 0) {
       const r = base.quarters[worst];
@@ -113,7 +120,8 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
         title: `Thin cash buffer at the end of ${q(worst)}`,
         detail: `${money(r.endCash, cur)} left covers ${r.monthsOfCash.toFixed(1)} months at that quarter's net burn of ${money(r.monthlyBurn, cur)}/month. Aim for at least ${MIN_BUFFER_MONTHS}.`,
         topic: 'burn',
-        action: 'Move a cost later, or bring cash forward (a grant tranche, customer pre-payment), so this quarter ends with at least six months of cash.',
+        action:
+          'Move a cost later, or bring cash forward (a grant tranche, customer pre-payment), so this quarter ends with at least six months of cash.',
       });
     }
   }
@@ -126,7 +134,8 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       title: `About ${last.monthsOfCash.toFixed(0)} months of cash left when the plan ends`,
       detail: `At the end of ${q(QUARTERS - 1)} your net burn is ${money(last.monthlyBurn, cur)}/month with ${money(last.endCash, cur)} in the bank. The next round or breakeven has to be planned inside this horizon.`,
       topic: 'raise-timing',
-      action: 'Decide now which comes first after this plan: the next round or break-even, and add it to the milestones.',
+      action:
+        'Decide now which comes first after this plan: the next round or break-even, and add it to the milestones.',
     });
   }
 
@@ -139,14 +148,15 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
         title: `Your stress scenario breaks the plan in ${monthLabel(plan.start, scenario.cashOutMonth)}`,
         detail: `Under the scenario dials you would be ${money(scenario.fundingGap, cur)} short.`,
         topic: 'stress-test',
-        action: 'Write down the cuts you would make and the trigger that starts them, for example revenue 20% below plan for one quarter.',
+        action:
+          'Write down the cuts you would make and the trigger that starts them, for example revenue 20% below plan for one quarter.',
       });
     } else if (scenario.cashOutMonth === null) {
       flags.push({
         id: 'scenario-survives',
         severity: 'good',
         title: 'The plan survives your stress scenario',
-        detail: `Lowest cash under stress: ${money(scenario.lowestCash, cur)}.`,
+        detail: `Lowest quarter-end cash under stress: ${money(scenario.lowestCash, cur)}.`,
         topic: 'stress-test',
       });
     }
@@ -156,7 +166,9 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
   const spike = findSpike(plan);
   if (spike) {
     const { line, q: sq, ratio } = spike;
-    const buys = plan.milestones.filter((m) => m.values[sq]?.trim()).map((m) => `${m.label}: ${m.values[sq].trim()}`);
+    const buys = plan.milestones
+      .filter((m) => m.values[sq]?.trim())
+      .map((m) => `${m.label}: ${m.values[sq].trim()}`);
     const unfunded = securedBase.quarters[sq].endCash < 0;
     flags.push({
       id: 'spike',
@@ -164,8 +176,10 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       title: `${line.label} jumps in ${q(sq)}`,
       detail:
         `${money(line.values[sq], cur)} is ${ratio.toFixed(1)}x its usual level. ` +
-        (buys.length ? `Milestones that quarter: ${buys.join('; ')}.` : `No milestone is written for ${q(sq)}, so the plan does not say what this buys.`) +
-        (unfunded ? ' It is only affordable if unsecured money arrives first.' : ''),
+        (buys.length
+          ? `Milestones that quarter: ${buys.join('; ')}.`
+          : `No milestone is written for ${q(sq)}, so the plan does not say what this buys.`) +
+        (unfunded ? ' Check the timing of all uncommitted inflows.' : ''),
       topic: 'milestones',
       action: buys.length
         ? 'Check that these milestones justify the spend, and that the money arrives before the bill.'
@@ -194,39 +208,70 @@ export function buildFlags(plan: Plan, a: Analysis): Flag[] {
       id: 'no-revenue',
       severity: 'info',
       title: 'No revenue in the plan',
-      detail: 'Investors will ask when the first customer pays. Add a revenue line, even a small one, to show the path.',
+      detail:
+        'Investors will ask when the first customer pays. Add a revenue line, even a small one, to show the path.',
       topic: 'revenue-timing',
       action: 'Add your first paying customer, in the quarter the cash lands.',
     });
   }
 
-  // 9. Operating breakeven reached.
-  const breakeven = base.quarters.findIndex((r, i) => i > 0 && r.revenue > 0 && r.operatingResult >= 0 && base.quarters[i - 1].operatingResult < 0);
-  if (breakeven > 0) {
+  const sustainable = base.quarters.findIndex(
+    (_, i) => i < 7 && base.quarters.slice(i).every((x) => x.revenue > 0 && x.revenue >= x.costs),
+  );
+  const once = base.quarters.findIndex((x) => x.costs > 0 && x.operatingResult >= 0);
+  if (sustainable >= 0)
     flags.push({
       id: 'breakeven',
       severity: 'good',
-      title: `Operating breakeven in ${q(breakeven)}`,
-      detail: `Revenue and grants cover costs from ${q(breakeven)}. Net burn turns negative: the company makes money.`,
+      title: 'Revenue covers costs from ' + q(sustainable),
+      detail:
+        'Projected customer receipts cover costs through the remaining forecast for at least two quarters. Check for earlier cash gaps.',
       topic: 'default-alive',
-      action: 'Write down which customers and which price break-even depends on, and test the weakest one first.',
     });
-  }
-
+  if (once >= 0 && (sustainable < 0 || once < sustainable))
+    flags.push({
+      id: 'temporary',
+      severity: 'info',
+      title: 'Costs covered in ' + q(once),
+      detail:
+        'This may rely on grants or a single strong quarter. Sustained customer-funded operations are not established at this point.',
+    });
+  for (const m of plan.milestones)
+    m.tasks?.forEach((t, i) => {
+      const line = plan.lines.find((l) => l.id === t.fundingId && l.kind === 'funding');
+      if (!line || !m.values[i] || t.status === 'Done') return;
+      const j = line.values.findIndex((v) => v > 0);
+      if (j >= 0 && j <= i)
+        flags.push({
+          id: 'timing-' + m.id + i,
+          severity: 'warning',
+          title: line.label + ' may arrive too early in the forecast',
+          detail:
+            m.values[i] +
+            ' is due in ' +
+            q(i) +
+            '. Funding is planned in ' +
+            q(j) +
+            '. Allow time for diligence and closing.',
+        });
+    });
   return flags.sort((x, y) => ORDER[x.severity] - ORDER[y.severity]);
 }
 
 /** The cost line with the biggest jump above its own typical level (at least 2.5x, and a meaningful share of costs). */
 export function findSpike(plan: Plan): { line: Plan['lines'][number]; q: number; ratio: number } | null {
   let best: { line: Plan['lines'][number]; q: number; ratio: number } | null = null;
-  const quarterCosts = Array.from({ length: QUARTERS }, (_, i) => plan.lines.filter((l) => l.kind === 'cost').reduce((s, l) => s + (l.values[i] || 0), 0));
+  const quarterCosts = Array.from({ length: QUARTERS }, (_, i) =>
+    plan.lines.filter((l) => l.kind === 'cost').reduce((s, l) => s + (l.values[i] || 0), 0),
+  );
   for (const line of plan.lines.filter((l) => l.kind === 'cost')) {
     const sorted = [...line.values].sort((x, y) => x - y);
     const median = (sorted[3] + sorted[4]) / 2;
     if (median <= 0) continue;
     line.values.forEach((v, i) => {
       const ratio = v / median;
-      if (ratio >= 2.5 && v >= 0.15 * quarterCosts[i] && (!best || ratio > best.ratio)) best = { line, q: i, ratio };
+      if (ratio >= 2.5 && v >= 0.15 * quarterCosts[i] && (!best || ratio > best.ratio))
+        best = { line, q: i, ratio };
     });
   }
   return best;

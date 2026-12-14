@@ -18,14 +18,16 @@ export interface PlanLine {
   kind: LineKind;
   /** One amount per quarter, in the plan currency. */
   values: number[];
-  /** Grants and funding only: is the money committed (signed / in the bank)? */
+  /** Customer receipts, grants and funding: is the money committed (signed / in the bank)? */
   secured?: boolean;
+  receiptMonth?: number;
 }
 
 export interface Milestone {
   id: string;
   label: string;
   values: string[];
+  tasks?: Task[];
 }
 
 /** Scenario dials applied on top of the base plan. The base data is never copied. */
@@ -52,7 +54,19 @@ export interface FundraisingSettings {
   postRaiseBurn: number | null;
 }
 
+export type Task = { owner: string; due: string; status: string; fundingId: string };
+export type Review = {
+  period: string;
+  currency: string;
+  opening: number;
+  closing: number;
+  notes: string;
+  rows: { label: string; kind: string; planned: number; actual: number }[];
+  outcomes: string[];
+};
 export interface Plan {
+  reviews?: Review[];
+  risks?: { claim: string; evidence: string; confidence: string }[];
   version: 1;
   company: string;
   currency: Currency;
@@ -94,7 +108,7 @@ export interface PlanResult {
   cashOutMonth: number | null;
   /** Lowest end-of-quarter cash position (opening balance excluded). */
   lowestCash: number;
-  /** Extra money needed to keep end-of-quarter cash at or above zero. */
+  /** Extra money needed to keep modeled cash at or above zero. */
   fundingGap: number;
   totalRevenue: number;
   totalCosts: number;

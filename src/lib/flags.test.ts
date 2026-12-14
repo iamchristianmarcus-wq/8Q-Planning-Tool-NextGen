@@ -71,7 +71,7 @@ describe('runway at today\'s burn vs. the plan', () => {
     const p = examplePlan();
     p.openingCash = 3000000;
     p.lines = [
-      { id: 'r', label: 'Revenue', kind: 'revenue', values: Array(8).fill(300000) },
+      { id: 'r', label: 'Revenue', kind: 'revenue', secured:true, values: Array(8).fill(300000) },
       { id: 'c', label: 'Costs', kind: 'cost', values: [1200000, ...Array(7).fill(1560000)] },
     ];
     const f = buildFlags(p, analyze(p)).find((x) => x.id === 'runway-flattered')!;

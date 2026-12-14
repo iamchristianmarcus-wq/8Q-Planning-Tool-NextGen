@@ -7,7 +7,7 @@ import type { Plan, PlanResult } from './types';
 export const INSIGHTS_SYSTEM_PROMPT = `You are the finance-minded co-founder of an early-stage startup: you think like a CFO and talk like a founder. You review the company's 8-quarter operating plan and give strategic and operational insight the founders can act on this month.
 
 Rules:
-- Every number in the brief was calculated by the app and is correct. Do not recalculate, and never invent numbers that are not in the brief.
+- Treat inputs as forecasts. Use supplied calculations. Do not recalculate, and never invent numbers that are not in the brief.
 - Refer to specific quarters, lines and milestones. No generic startup advice.
 - Prioritise. Say what matters most and why, then stop.
 - Where the plan is missing information you need, say exactly what is missing.
@@ -15,13 +15,13 @@ Rules:
 - Plain, direct language. No emojis. Under 600 words.
 
 Answer in Markdown with exactly these sections:
-## The one thing that matters most
-## Money vs. milestones
+## What must go right?
+## Which milestone improves fundability?
 (Where spending, hiring, funding timing and milestones do not line up.)
-## Risks the numbers show
-## Assumptions to test
+## Which spending is premature?
+## Which assumption creates the largest cash risk?
 (Each as a testable hypothesis: "We believe ... We will know it is true when ... by ...")
-## Next 30 days
+## What to validate in 90 days
 (3 to 5 concrete actions.)`;
 
 function summary(r: PlanResult, plan: Plan): string {
@@ -44,7 +44,7 @@ export function buildInsightBrief(plan: Plan, a: Analysis, flags: Flag[]): strin
   const header = `| Line | ${labels.join(' | ')} |\n|---|${labels.map(() => '---').join('|')}|`;
 
   const lineRows = plan.lines.map((l) => {
-    const tag = l.kind === 'grant' || l.kind === 'funding' ? `${l.kind}, ${l.secured ? 'secured' : 'NOT secured'}` : l.kind;
+    const tag = l.kind !== 'cost' ? `${l.kind}, ${l.secured ? 'secured' : 'NOT secured'}` : l.kind;
     return row(`${l.label} (${tag})`, l.values);
   });
   const b = a.base.quarters;
@@ -75,6 +75,8 @@ Milestones:
 ${header}
 ${milestoneRows.join('\n') || '(none)'}
 
+Evidence: ${JSON.stringify(plan.risks??[])}
+Receipt months within quarters: ${JSON.stringify(plan.lines.filter(l=>l.receiptMonth).map(l=>[l.label,l.receiptMonth]))}
 Founders' assumptions:
 ${plan.assumptions.trim() || '(none written)'}
 </plan>
@@ -83,7 +85,7 @@ ${plan.assumptions.trim() || '(none written)'}
 Runway at today's net burn (cash in bank / first-quarter net burn): ${a.simpleRunway === null || plan.openingCash <= 0 ? 'not meaningful (no opening cash or not burning)' : `${a.simpleRunway.toFixed(1)} months`}
 Base plan: ${summary(a.base, plan)}
 Runway including estimate beyond the 8 quarters (last quarter's net burn): ${(() => { const e = runwayEstimate(a.base); return e.months === null ? 'cash positive at end of plan' : `${e.months.toFixed(1)} months${e.beyondHorizon ? ' (beyond the forecast, an estimate)' : ''}`; })()}
-Without unsecured grants and funding: ${summary(a.securedBase, plan)}
+With contracted sales and committed grants and funding only: ${summary(a.securedBase, plan)}
 ${scenarioText}
 Fundraising (founder settings: ${plan.fundraising.leadMonths} months lead time, ${plan.fundraising.targetRunwayMonths} months target runway, ${plan.fundraising.bufferPct}% buffer): raise target ${money(a.fundraising.raiseTarget, c)} based on net burn after the round of ${money(a.fundraising.postRaiseBurn, c)}/month (${a.fundraising.burnFromPlan ? 'average of last four quarters' : 'set by founder'}); start investor talks ${a.fundraising.startTalksMonth === null ? 'no deadline within the plan' : a.fundraising.startTalksMonth <= 0 ? 'now' : `by ${monthLabel(plan.start, a.fundraising.startTalksMonth)}`}.
 </results>

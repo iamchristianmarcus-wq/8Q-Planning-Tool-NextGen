@@ -20,13 +20,21 @@ describe('example plan (fictional DKK startup)', () => {
   });
 
   it('starts in the current quarter by default', () => {
-    expect(examplePlan().start).toEqual({ year: new Date().getFullYear(), quarter: Math.floor(new Date().getMonth() / 3) + 1 });
+    expect(examplePlan().start).toEqual({
+      year: new Date().getFullYear(),
+      quarter: Math.floor(new Date().getMonth() / 3) + 1,
+    });
   });
 
-  it('is funded through the plan with the seed round, but runs out in quarter 5 without it', () => {
+  it('is funded through the plan with the seed round, but runs out in Q4 without unsigned sales and Q5 with signed sales', () => {
     expect(a.base.cashOutMonth).toBeNull();
     // End of quarter 4: 690,000. Quarter 5 net burn: 2,990,000 / 3 per month.
-    expect(a.securedBase.cashOutMonth).toBeCloseTo(12 + 690000 / (2990000 / 3), 5);
+    expect(a.securedBase.cashOutMonth).toBeCloseTo(12 - 30000 / (1775000 / 3), 5);
+    const signed = analyze({
+      ...plan,
+      lines: plan.lines.map((l) => (l.kind === 'revenue' ? { ...l, secured: true } : l)),
+    });
+    expect(signed.securedBase.cashOutMonth).toBeCloseTo(12 + 690000 / (2990000 / 3), 5);
     expect(byId('depends-on-unsecured')!.detail).toContain('Seed round');
   });
 
@@ -34,7 +42,7 @@ describe('example plan (fictional DKK startup)', () => {
     const spike = byId('spike')!;
     expect(spike.title).toBe('Product, materials & production jumps in Q4 2027');
     expect(spike.detail).toContain('First production batch: 200 units');
-    expect(spike.detail).toContain('only affordable if unsecured money arrives first');
+    expect(spike.detail).toContain('timing of all uncommitted inflows');
   });
 
   it('estimates runway beyond the 24-month forecast', () => {
