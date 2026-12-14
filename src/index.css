@@ -1,9 +1,9 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
   --color-brand: #c8007f;
   --color-brand-dark: #58027b;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 body {
@@ -13,4 +13,38 @@ body {
 /* Hide number-like input spinners and keep tabular digits aligned. */
 .num {
   font-variant-numeric: tabular-nums;
+}
+.exec summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 14px 0;
+  color: #16304c;
+}
+.exec details + details {
+  border-top: 1px solid #e4e9ef;
+}
+.exec details[open] {
+  padding-bottom: 14px;
+}
+.exec details > div,
+.exec label,
+.exec p {
+  margin: 8px 0;
+}
+.exec input,
+.exec select,
+.exec textarea {
+  border: 1px solid #b7c5d5;
+  border-radius: 7px;
+  padding: 7px;
+  max-width: 100%;
+}
+.exec button {
+  color: #175b91;
+  font-weight: 600;
+  padding: 7px;
+  cursor: pointer;
+}
+.exec button:disabled {
+  opacity: 0.5;
 }
