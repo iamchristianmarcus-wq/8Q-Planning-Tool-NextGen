@@ -73,7 +73,7 @@ export const GUIDE: GuideTopic[] = [
     body: [
       'A company is default alive if, on its current costs and revenue growth, it reaches break-even before the money runs out. Otherwise it is default dead and depends on raising money.',
       'The margin is often thin. Revenue growing 10% a month can reach break-even with cash to spare, while 8% a month runs out first.',
-      'In this app: look at Runway on secured money only and the month net burn turns negative. If break-even comes before cash runs out, you are default alive.',
+      'Remove future financing and stress-test sales. Check that cash stays positive until customer receipts sustainably cover costs. A grant or one strong quarter cannot establish this.',
     ],
     ask: 'If no investor says yes, do you survive? What would you cut first?',
     resources: [{ label: 'Paul Graham: Default Alive or Default Dead?', url: 'https://paulgraham.com/aa.html', note: 'The original essay. Five minutes.' }],
@@ -117,9 +117,9 @@ export const GUIDE: GuideTopic[] = [
     title: 'Count only cash you have',
     summary: 'A term sheet, an approved grant or an unpaid invoice is not cash yet.',
     body: [
-      'Mark grants and funding as secured only when the money is committed in writing, and put each amount in the quarter it actually arrives.',
+      'Mark contracted sales, grants and funding as secured only when the money is committed in writing, and put each amount in the quarter it actually arrives.',
       'Grants often pay in tranches. Put each tranche in its own quarter, not the full amount on the approval date.',
-      'Runway on secured money only shows what happens if everything you hope for fails to arrive. Investors and banks will look at that number.',
+      'Committed runway excludes unsigned sales and unsecured grants and funding. Split mixed contracts into separate rows. M1, M2 and M3 set the receipt month in each quarter.',
     ],
     mistakes: ['Booking a full grant in the month it is approved.', 'Counting a term sheet as closed.'],
     ask: 'If your biggest unsecured amount arrived six months late, what would you do?',
