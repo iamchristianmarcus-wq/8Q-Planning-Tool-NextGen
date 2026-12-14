@@ -1,8 +1,8 @@
 /**
  * Monthly usage limits for AI Insights, stored in Netlify Blobs.
- *   AI_LIMIT_PER_CLIENT     calls per browser per month (default 4)
+ *   AI_LIMIT_PER_CLIENT     calls per account per month (default 4)
  *   AI_MONTHLY_CALL_LIMIT   calls for the whole app per month (default 200)
- * The per-browser id can be reset by a user, so the global limit is the real cost ceiling.
+ * The server supplies the verified account ID. Concurrent writes can still race.
  * Also set a spend limit in your AI provider's console.
  */
 import { getStore } from '@netlify/blobs';
@@ -44,10 +44,8 @@ export async function consumeQuota(clientId: string): Promise<QuotaDecision> {
     await store.setJSON(key, usage);
     return { allowed: true, remaining: perClient - used - 1 };
   } catch (err) {
-    // Blobs exist only on Netlify (and `netlify dev`). If the store is unreachable, allow the call:
-    // the provider's spend limit is the hard backstop.
-    console.warn('Quota store unavailable, skipping quota check', err);
-    return { allowed: true };
+    console.warn('Quota storage unavailable')
+    return {allowed:false,reason:'AI usage could not be verified. Please retry later.'}
   }
 }
 
