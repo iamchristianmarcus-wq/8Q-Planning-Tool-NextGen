@@ -27,8 +27,15 @@ export default async (req: Request) => {
   // Never trust the client's numbers: validate the plan and recompute everything here.
   const plan = sanitizePlan(body.plan);
   if (!plan) return json(400, { error: 'Invalid plan.' });
-  const clientId = typeof body.clientId === 'string' && /^[\w-]{8,64}$/.test(body.clientId) ? body.clientId : 'anonymous';
-
+  const url = process.env.VITE_SUPABASE_URL,
+    key = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return json(503, { error: 'Sign-in unavailable.' });
+  const authorization = req.headers.get('authorization');
+  if (!authorization?.startsWith('Bearer ')) return json(401, { error: 'Sign in first.' });
+  const user = await fetch(url + '/auth/v1/user', { headers: { authorization, apikey: key } });
+  if (!user.ok) return json(401, { error: 'Sign in again.' });
+  const clientId = (await user.json()).id;
+  if (!clientId) return json(401, { error: 'Sign in again.' });
   const quota = await consumeQuota(clientId);
   if (!quota.allowed) return json(429, { error: quota.reason });
 
