@@ -46,7 +46,7 @@ export function Kpis({ plan, analysis }: { plan: Plan; analysis: Analysis }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Card
-        title="Plan runway"
+        title="Expected runway"
         topic="runway"
         value={plannedRw.value}
         sub={`${plannedRw.note} Follows your planned hires, revenue and funding.`}
@@ -69,16 +69,16 @@ export function Kpis({ plan, analysis }: { plan: Plan; analysis: Analysis }) {
       <Card
         title="Net burn now"
         topic="burn"
-        value={now.netBurn > 0 ? `${compact(now.netBurn)}/mo` : 'Cash positive'}
+        value={now.netBurn > 0 ? `${compact(now.netBurn)}/mo` : now.netBurn===0?'Balanced':'Cash positive'}
         sub={`Gross burn ${money(now.grossBurn, c)}/mo, minus ${money(now.grossBurn - now.netBurn, c)}/mo from revenue and grants (${quarterLabel(plan.start, 0)} average).`}
         tone={now.netBurn > 0 ? 'neutral' : 'good'}
         scenario={scenarioActive ? (scenario.quarters[0].netBurn > 0 ? `${compact(scenario.quarters[0].netBurn)}/mo` : 'cash positive') : undefined}
       />
       <Card
-        title="Secured-only runway"
+        title="Committed runway"
         topic="secured-money"
         value={securedRw.value}
-        sub={securedBase.cashOutMonth === null ? `Unsecured money is not needed within the plan. ${securedRw.note}` : `If unsecured grants and funding never come, cash runs out ${monthLabel(plan.start, securedBase.cashOutMonth)}.`}
+        sub={securedBase.cashOutMonth === null ? `Unsecured money is not needed within the plan. ${securedRw.note}` : `With only contracted sales and committed grants and funding, cash runs out ${monthLabel(plan.start, securedBase.cashOutMonth)}.`}
         tone={runwayTone(securedRw.months)}
       />
     </div>
